@@ -1,4 +1,4 @@
-# Popeye Bugs 0.01
+# Popeye Bugs 0.02
 
 Paket `com.jawk.popeyebugs`. Ekran dikey, 720 × 1280. Hedef yaş 13+. AdMob içerik derecesi T.
 
@@ -26,3 +26,7 @@ cd android
 ```
 
 JDK 21 ve Android SDK 36 kullan. Mevcut Android projesinde cap add adımını atla. Üretim imzası için iş akışındaki UPLOAD_KEYSTORE_BASE64 ve UPLOAD_KEY_PASSWORD sırları gerekir. Anahtarsız derleme imzasız AAB üretir. Test APK’sında reklamlar simüle edilir.
+
+## Sürüm notları
+
+- 0.02: Dalış yapan sinek artık başı aşağıda, oyuncuya doğru bakarak iner (`foes.fly.face`, sprite yönü düşman tablosundan).

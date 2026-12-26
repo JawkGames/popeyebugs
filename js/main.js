@@ -159,7 +159,13 @@ function drawStage() {
   for (const o of w.enemies) {
     if (o.armor) ring(o.x, o.y, 74, '#a9d6f5', 8);
     c.globalAlpha = o.hurt > 0 ? 0.56 : 1;
-    art(o.type, o.x, o.y, o.r * 2.4, 0.1 * Math.sin(o.age * 10 || w.time * 3));
+    art(
+      o.type,
+      o.x,
+      o.y,
+      o.r * 2.4,
+      (o.face || 0) + 0.1 * Math.sin(o.age * 10 || w.time * 3),
+    );
     c.globalAlpha = 1;
   }
   for (const o of w.loot.items)

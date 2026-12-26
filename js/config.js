@@ -8,7 +8,7 @@ export const AD_CONFIG = {
   afterRewardQuiet: 0,
 };
 export const C = {
-  surum: '0.01',
+  surum: '0.02',
   fps: 60,
   lowFPS: 36,
   lives: 3,
@@ -28,7 +28,7 @@ export const stock = {
 };
 export const foes = {
   crab: { hp: 1, speed: 202, r: 24, points: 300 },
-  fly: { hp: 2, speed: 330, r: 22, points: 240 },
+  fly: { hp: 2, speed: 330, r: 22, points: 240, face: Math.PI / 2 },
   snail: { hp: 1, speed: 116, r: 23, points: 200 },
 };
 export const bosses = [
