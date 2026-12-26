@@ -1,6 +1,6 @@
 {
   "name": "popeyebugs",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "private": true,
   "description": "Popeye Bugs",
   "dependencies": {
@@ -17,6 +17,7 @@
     "sharp": "^0.35.6"
   },
   "scripts": {
-    "test": "node tools/smoke.cjs"
+    "test": "node tools/smoke.cjs",
+    "test:logic": "node --test tools/*.test.mjs"
   }
 }

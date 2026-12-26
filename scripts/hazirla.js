@@ -153,7 +153,9 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { oyunGeri(); }
         }); }
-    @Override public void onResume() { super.onResume(); tamEkran(); }
+    @Override public void onResume() { super.onResume(); tamEkran(); oyunDurumu("jawk-app-active"); }
+    @Override public void onPause() { oyunDurumu("jawk-app-inactive"); super.onPause(); }
+    private void oyunDurumu(String e) { if (getBridge()!=null && getBridge().getWebView()!=null) getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new Event(\'"+e+"\'))", null); }
     @Override public void onWindowFocusChanged(boolean odak) { super.onWindowFocusChanged(odak); if (odak) tamEkran(); }
 
     private long lastBack;

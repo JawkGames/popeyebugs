@@ -13,6 +13,8 @@ The studio provided the visual references through these JawkGames repositories.
 
 The sailor is based on the 1929 E. C. Segar comic strip. The new hero sheet adapts the studio references. The beetles, plants and four painted environments were generated with OpenAI image generation. The atlas builder derives the cover, icon, costume variants and gameplay textures from the sheets.
 
+- v0.03: Original 3 × 4 sailor costume sprite sheet `assets/src/costumes.png` and 3 × 3 nautical UI sheet `assets/src/ui.png` generated with OpenAI ImageGen from the existing studio-owned hero/plant references, real transparent PNG alpha. Atlas builder retains the pre-existing frame positions and adds the 21 new items. Existing game environments and original music retained.
+
 ## Libraries and sound
 
 Lilita One by Juan Montoreano, SIL Open Font License 1.1, distributed via @fontsource/lilita-one. See lib/Lilita-OFL.txt.

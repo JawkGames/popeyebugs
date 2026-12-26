@@ -182,7 +182,7 @@ async function test() {
       };
     });
     await frame();
-    await page.touchscreen.tap(180, 334);
+    await page.touchscreen.tap(180, 419);
     await page.waitForFunction(() => bugs.w.n === 4);
     assert(
       await page.evaluate(
@@ -192,6 +192,7 @@ async function test() {
     await page.evaluate(() => {
       bugs.w.lives = 1;
       bugs.w.immune = 0;
+      bugs.w.power = {};
       bugs.w.hurt();
     });
     await frame();

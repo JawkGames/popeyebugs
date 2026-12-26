@@ -334,5 +334,152 @@ export default {
     962,
     157,
     188
+  ],
+  "captainwalk0": [
+    "atlas",
+    2,
+    1154,
+    112,
+    188
+  ],
+  "captainwalk1": [
+    "atlas",
+    194,
+    1154,
+    105,
+    188
+  ],
+  "captainshoot": [
+    "atlas",
+    386,
+    1154,
+    119,
+    188
+  ],
+  "captainhurt": [
+    "atlas",
+    578,
+    1154,
+    152,
+    188
+  ],
+  "engineerwalk0": [
+    "atlas",
+    770,
+    1154,
+    112,
+    188
+  ],
+  "engineerwalk1": [
+    "atlas",
+    962,
+    1154,
+    106,
+    188
+  ],
+  "engineershoot": [
+    "atlas",
+    1154,
+    1154,
+    119,
+    188
+  ],
+  "engineerhurt": [
+    "atlas",
+    1346,
+    1154,
+    152,
+    188
+  ],
+  "admiralwalk0": [
+    "atlas",
+    2,
+    1346,
+    112,
+    188
+  ],
+  "admiralwalk1": [
+    "atlas",
+    194,
+    1346,
+    106,
+    188
+  ],
+  "admiralshoot": [
+    "atlas",
+    386,
+    1346,
+    118,
+    188
+  ],
+  "admiralhurt": [
+    "atlas",
+    578,
+    1346,
+    151,
+    188
+  ],
+  "uiChest": [
+    "atlas",
+    770,
+    1346,
+    186,
+    188
+  ],
+  "uiGift": [
+    "atlas",
+    962,
+    1346,
+    177,
+    188
+  ],
+  "uiAd": [
+    "atlas",
+    1154,
+    1346,
+    185,
+    188
+  ],
+  "uiSpeaker": [
+    "atlas",
+    1346,
+    1346,
+    186,
+    188
+  ],
+  "uiMute": [
+    "atlas",
+    2,
+    1538,
+    185,
+    188
+  ],
+  "uiGlobe": [
+    "atlas",
+    194,
+    1538,
+    187,
+    188
+  ],
+  "uiPause": [
+    "atlas",
+    386,
+    1538,
+    183,
+    188
+  ],
+  "uiFull": [
+    "atlas",
+    578,
+    1538,
+    184,
+    188
+  ],
+  "uiSkill": [
+    "atlas",
+    770,
+    1538,
+    184,
+    188
   ]
 };

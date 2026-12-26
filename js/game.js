@@ -10,10 +10,12 @@ import {
 } from './config.js';
 import { read, save } from './save.js';
 import { audio } from './audio.js';
+import {wavePlan,waveRng,waveChoices} from './waves.js';
+import * as economy from './economy.js';
 
 const dt = 1 / C.fps,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const pick = (a,rng=Math.random) => a[Math.floor(rng() * a.length)];
 const hit = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= r * r;
 const X = (i) => 20 + 40 * i,
   Y = (j) => 164 + 40 * j;
@@ -37,16 +39,9 @@ class Pool {
 export class World {
   constructor() {
     this.mode = 'menu';
-    this.best = +read('best', 0);
-    this.profile = {
-      skin: 'green',
-      gold: 0,
-      rate: 0,
-      shield: 0,
-      life: 0,
-      duration: 0,
-      ...JSON.parse(read('profile', '{}')),
-    };
+    const best=+read('best',0);this.best=Number.isFinite(best)&&best>=0?best:0;
+    let raw={};try{raw=JSON.parse(read('profile','{}'))}catch{}
+    this.profile=economy.migrate(raw);this.random=waveRng(1);
     this.shots = new Pool(100);
     this.loot = new Pool(60);
     this.fx = new Pool(130);
@@ -57,65 +52,46 @@ export class World {
     this.profile.gold += value;
     save('profile', JSON.stringify(this.profile));
   }
-  buy(k) {
-    const p = this.profile,
-      skin = skins.includes(k);
-    if (!(skin && (k === 'green' || p[k]))) {
-      const cost = stock[k][p[k] || 0];
-      if (!cost || p.gold < cost) return;
-      p[k] = (p[k] || 0) + 1;
-      p.gold -= cost;
-    }
-    if (skin) p.skin = k;
-    this.credit(0);
-  }
-  start() {
+  buy(k) {const ok=economy.buy(this.profile,k);if(ok)this.credit(0);return ok}
+  progress(k){const ok=economy.progress(this.profile,k);if(ok)this.credit(0);return ok}
+  chest(ad){const p=economy.chestSpin(this.profile,ad);if(p)this.credit(0);return p}
+  start(n=1) {
+    n=Number.isSafeInteger(n)?clamp(n,1,this.profile.unlocked):1;
     this.time = this.score = 0;
     this.lives = C.lives + this.profile.life;
     this.used = false;
     this.extra = false;
     this.plants.clear();
+    this.random=waveRng(n,0x52fd13);
+    const plan=wavePlan(n);
     for (let j = 2; j < 19; j++)
-      for (let i = 0; i < 18; i++) if (Math.random() < 0.135) this.plant(i, j);
-    this.stage(1);
+      for (let i = 0; i < 18; i++) if (this.random() < plan.density) this.plant(i, j);
+    this.stage(n);
   }
-  stage(n) {
+  stage(n, boosts=[]) {
+    this.plan=wavePlan(n);this.random=waveRng(n,0x9182d4);
     this.n = n;
     this.mode = 'play';
     this.earned = 0;
+    this.clearAwarded=false;this.pauseBoosted=false;this.reinforcements=this.plan.reinforcements;
     this.chains = [];
     this.enemies = [];
     this.boss = null;
     this.p = { x: 360, y: 960 };
     this.power = {};
+    if(this.profile.start)this.power.spinach=3+this.profile.start*2;
+    for(const k of new Set(boosts.filter(k=>powerKeys.includes(k))))this.power[k]=Math.max(this.power[k]||0,powers[k]);
     this.immune = 2;
     this.cool = this.flash = this.shake = this.fist = this.fire = 0;
     this.nextEnemy = 4;
     this.nextHead = 9;
     this.round = 0;
     for (const pool of [this.shots, this.fx, this.loot]) pool.reset();
-    for (let i = 0; i < Math.min(5, 1 + Math.floor((n - 1) / 3)); i++)
-      this.chain(
-        i % 2 ? 17 : 0,
-        0,
-        i % 2 ? -1 : 1,
-        Math.min(27, 9 + n - i * 2),
-        i * 1.5,
-      );
-    if (n % 5 === 0) {
-      const spec = bosses[(n / 5 - 1) % bosses.length];
-      const hp = spec.hp + Math.floor(n / 15) * 5;
-      this.boss = {
-        ...spec,
-        x: 360,
-        y: 320,
-        hp,
-        max: hp,
-        r: 58,
-        wait: spec.period,
-        phase: 0,
-        points: 3000,
-      };
+    for(const q of this.plan.entries)this.chain(q.i,q.j,q.dir,q.length,q.delay);
+    if (this.plan.boss>=0) {
+      const spec = bosses[this.plan.boss];
+      const hp = spec.hp + this.plan.bossBonus;
+      this.boss = {...spec,x:360,y:320,hp,max:hp,r:58,wait:spec.period,phase:0,points:3000};
       this.enemies.push(this.boss);
     }
   }
@@ -126,7 +102,7 @@ export class World {
       j,
       x: X(i),
       y: Y(j),
-      type: pick(plants),
+      type: pick(plants,this.random),
       hp: 4,
       r: 16,
       plant: true,
@@ -157,7 +133,7 @@ export class World {
         fromY: Y(j),
         hp: 1,
         r: 18,
-        special: k % 6 === 4 ? pick(powerKeys) : null,
+        special: k % 6 === 4 ? pick(powerKeys,this.random) : null,
       });
     }
     this.chains.push(c);
@@ -166,7 +142,7 @@ export class World {
   // Each body follows the previous cell of its predecessor. Cuts retain the current interpolation.
   move(c) {
     if ((c.delay -= dt) > 0) return;
-    c.progress += dt * Math.min(10, 3.1 + 0.25 * this.n) * c.family.speed;
+    c.progress += dt * this.plan.speed * c.family.speed;
     const parts = c.parts,
       h = parts[0];
     if (c.progress >= 1) {
@@ -259,7 +235,7 @@ export class World {
       this.award(o.chain.parts[0] === o ? 120 : 60);
       this.split(o);
     } else this.award(o.points || 10);
-    if (!o.plant && (o.special || Math.random() < 0.45 || o === this.boss))
+    if (!o.plant && (o.special || this.random() < 0.45 || o === this.boss))
       this.loot.add({ type: o.special || 'coin', x: o.x, y: o.y });
     this.burst(o);
     audio.play('pop');
@@ -275,13 +251,13 @@ export class World {
     if (!this.lives) this.mode = 'over';
   }
   spawn(type) {
-    const dir = Math.random() < 0.5 ? 1 : -1;
+    const dir = this.random() < 0.5 ? 1 : -1;
     this.enemies.push({
       ...foes[type],
       type,
       x:
         type === 'fly'
-          ? X(Math.floor(Math.random() * 18))
+          ? X(Math.floor(this.random() * 18))
           : dir > 0
             ? -22
             : 742,
@@ -290,7 +266,7 @@ export class World {
           ? 930
           : type === 'fly'
             ? 145
-            : Y(3 + Math.floor(Math.random() * 12)),
+            : Y(3 + Math.floor(this.random() * 12)),
       dir,
       age: 0,
       last: -1,
@@ -340,7 +316,7 @@ export class World {
     if (o.type === 'crab') this.plants.delete(key);
     if (o.type === 'snail' && this.plants.has(key))
       this.plants.get(key).poison = true;
-    if (o.type === 'fly' && Math.random() < 0.26)
+    if (o.type === 'fly' && this.random() < 0.26)
       this.plant(key % 18, Math.floor(key / 18) - 1);
   }
   index(o) {
@@ -388,7 +364,7 @@ export class World {
     const dx = this.p.x - o.x,
       dy = this.p.y - o.y,
       d = Math.hypot(dx, dy);
-    if (d < 41) {
+    if (d < 41+(o.type==='coin'?this.profile.magnet*13:0)) {
       o.live = false;
       audio.play('pickup');
       if (o.type === 'coin') {
@@ -403,21 +379,23 @@ export class World {
               : this.profile.duration) *
               2,
         );
-    } else if (o.type === 'coin' && this.power.magnet) {
+    } else if (o.type === 'coin' && (this.power.magnet||(this.profile.magnet>0&&d<85+this.profile.magnet*35))) {
       o.x += (dx / d) * 690 * dt;
       o.y += (dy / d) * 690 * dt;
     } else if ((o.y += 205 * dt) > 1080) o.live = false;
   }
   clear() {
+    if(this.clearAwarded||this.mode!=='play')return;this.clearAwarded=true;
     for (const o of this.plants.values()) {
       if (o.j >= 17 && (o.hp < 4 || o.poison))
         this.award(25 * (4 - o.hp + Number(!!o.poison)));
       o.hp = 4;
       o.poison = false;
     }
-    const bonus = 5 + this.n;
+    const bonus = 5 + Math.min(95,this.n);
     this.earned += bonus;
-    this.credit(bonus);
+    this.profile.unlocked=Math.max(this.profile.unlocked,Math.min(Number.MAX_SAFE_INTEGER,this.n+1));
+    this.credit(bonus);this.choices=waveChoices(this.n+1);this.choice=this.choices[0];this.extraChoice=null;
     this.mode = 'clear';
     audio.play('clear');
   }
@@ -464,15 +442,15 @@ export class World {
       audio.play('shield');
     }
     if ((this.nextEnemy -= dt) <= 0) {
-      this.spawn(pick(Object.keys(foes)));
-      this.nextEnemy = Math.max(2.4, 6 - this.n * 0.2);
+      if(this.enemies.length<12)this.spawn(pick(Object.keys(foes),this.random));
+      this.nextEnemy = this.plan.spawnEvery;
     }
     if (
-      (this.nextHead -= dt) <= 0 &&
+      (this.nextHead -= dt) <= 0 && this.reinforcements>0 && this.chains.length<14 &&
       this.chains.some((c) => c.parts[0].j >= 17)
     ) {
       this.nextHead = 8;
-      const left = Math.random() < 0.5;
+      this.reinforcements--;const left = this.random() < 0.5;
       this.chain(left ? 0 : 17, 22, left ? 1 : -1, 1);
     }
     for (const bucket of this.grid) bucket.length = 0;

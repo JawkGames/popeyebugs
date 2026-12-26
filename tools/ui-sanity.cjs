@@ -1,0 +1,19 @@
+const {chromium}=require('playwright');const {createServer}=require('node:http');const path=require('node:path');const fs=require('node:fs');const assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),mime={'.js':'text/javascript','.html':'text/html','.webp':'image/webp','.ogg':'audio/ogg','.woff2':'font/woff2'};
+const server=createServer((req,res)=>{const p=new URL(req.url,'http://127.0.0.1').pathname,file=path.resolve(root,'.'+(p==='/'?'/index.html':p));if(!file.startsWith(root+path.sep)||!fs.statSync(file,{throwIfNoEntry:false})?.isFile()){res.writeHead(404);return res.end()}res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res)});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});try{
+ const page=await browser.newPage({viewport:{width:360,height:640},hasTouch:true,locale:'en-US'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:'+server.address().port+'/?smoke');await page.waitForFunction(()=>window.bugs&&!document.getElementById('load'));
+ const sleep=ms=>page.waitForTimeout(ms),tap=async(x,y)=>{await page.touchscreen.tap(x/2,y/2);await sleep(100)};
+ await tap(58,60);assert.equal(await page.evaluate(()=>bugs.audio.mode),1);await tap(58,60);assert.equal(await page.evaluate(()=>bugs.audio.mode),2);await tap(58,60);assert.equal(await page.evaluate(()=>bugs.audio.mode),0);
+ await tap(101,1130);assert.equal(await page.evaluate(()=>bugs.popup),'shop');await tap(574,886);assert.equal(await page.evaluate(()=>bugs.shopSkin),'admiral');
+ await tap(476,506);await page.waitForFunction(()=>bugs.w.profile.watches.admiral===1);
+ await tap(476,506);await page.locator('#ad-cancel').click();await page.waitForFunction(()=>!document.querySelector('#ad-overlay'));assert.equal(await page.evaluate(()=>bugs.w.profile.watches.admiral),1);await tap(360,1032);
+ await tap(274,1130);assert.equal(await page.evaluate(()=>bugs.popup),'skills');await tap(606,343);await page.waitForFunction(()=>bugs.w.profile.watches.rate===1);await tap(360,1032);
+ await tap(447,1130);assert.equal(await page.evaluate(()=>bugs.popup),'chest');await tap(360,898);assert(await page.evaluate(()=>bugs.w.profile.chest.free));await tap(360,1032);
+ await tap(620,1130);assert.equal(await page.evaluate(()=>bugs.popup),'lang');await tap(509,330);assert.equal(await page.locator("html").getAttribute('lang'),'tr');
+ await page.evaluate(()=>bugs.w.profile.unlocked=100);await tap(482,1016);assert.equal(await page.evaluate(()=>bugs.popup),'waves');await tap(577,363);await page.waitForFunction(()=>bugs.w.n===100&&bugs.w.mode==='play');
+ await page.keyboard.press('KeyP');await page.waitForFunction(()=>bugs.w.mode==='paused');await tap(360,678);await page.waitForFunction(()=>bugs.w.pauseBoosted);assert(await page.evaluate(()=>bugs.w.power.spinach>=5));await tap(360,552);
+ await page.evaluate(()=>{const w=bugs.w;w.chains=[];if(w.boss)w.boss.hp=0;w.clear()});await page.waitForFunction(()=>bugs.w.mode==='clear');await sleep(180);await tap(360,751);await page.waitForFunction(()=>!!bugs.w.extraChoice);const nextPowers=await page.evaluate(()=>[bugs.w.choice,bugs.w.extraChoice]);await tap(360,933);await page.waitForFunction(()=>bugs.w.n===101&&bugs.w.mode==='play');assert(await page.evaluate(p=>p.every(k=>bugs.w.power[k]>0),nextPowers));
+ assert.deepEqual(errors,[]);console.log('PASS new UI: sound/language, costume reward and cancellation, skill, free chest, wave100, pause reward, free + extra next-wave powers');
+ }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

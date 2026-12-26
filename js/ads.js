@@ -1,190 +1,65 @@
-// AdMob reklam modülü (@capacitor-community/admob).
-// - Uygulamada (Capacitor): gerçek geçiş / ödüllü / ödüllü geçiş reklamları.
-// Tüm kimlikler config.js -> AD_CONFIG içinde tek merkezde.
-
+// Consent-gated native AdMob. Reward callbacks must be earned, not merely dismissed.
+// Web/debug simulation is explicitly labeled and never requests a production unit.
 import { AD_CONFIG } from './config.js';
 import { platform } from './platform.js';
-
-const simulated = !platform.isNativeApp() || AD_CONFIG.isTestMode;
-const KINDS = {
-  interstitial: {
-    prepare: 'prepareInterstitial',
-    dismissed: 'interstitialAdDismissed',
-    show: 'showInterstitial',
-    idKey: 'interstitialId',
-    rewarded: false,
-  },
-  rewarded: {
-    prepare: 'prepareRewardVideoAd',
-    dismissed: 'onRewardedVideoAdDismissed',
-    show: 'showRewardVideoAd',
-    idKey: 'rewardedId',
-    rewarded: true,
-  },
-  rewardedInterstitial: {
-    prepare: 'prepareRewardInterstitialAd',
-    dismissed: 'onRewardedInterstitialAdDismissed',
-    show: 'showRewardInterstitialAd',
-    idKey: 'rewardedInterstitialId',
-    rewarded: true,
-  },
+const simulated = !platform.isNativeApp()||AD_CONFIG.isTestMode;
+const KINDS={
+ interstitial:{prepare:'prepareInterstitial',show:'showInterstitial',idKey:'interstitialId',dismissed:'interstitialAdDismissed',failed:'interstitialAdFailedToShow'},
+ rewarded:{prepare:'prepareRewardVideoAd',show:'showRewardVideoAd',idKey:'rewardedId',dismissed:'onRewardedVideoAdDismissed',failed:'onRewardedVideoAdFailedToShow',earned:'onRewardedVideoAdReward'},
+ rewardedInterstitial:{prepare:'prepareRewardInterstitialAd',show:'showRewardInterstitialAd',idKey:'rewardedInterstitialId',dismissed:'onRewardedInterstitialAdDismissed',failed:'onRewardedInterstitialAdFailedToShow',earned:'onRewardedInterstitialAdReward'}
 };
-
-class AdsManager {
-  constructor() {
-    this.initialized = false;
-    this.ready = {
-      interstitial: false,
-      rewarded: false,
-      rewardedInterstitial: false,
-    };
-    this.busy = false;
-    this.lastInterstitialAt = 0;
-    this.lastRewardAt = 0;
-    this.audio = null;
-  }
-
-  _plugin() {
-    return (
-      (window.Capacitor &&
-        window.Capacitor.Plugins &&
-        window.Capacitor.Plugins.AdMob) ||
-      (window.capacitorAdMob && window.capacitorAdMob.AdMob) ||
-      (window.capacitorStripe && window.capacitorStripe.AdMob) || // eklentinin IIFE paketi bu adı kullanıyor
-      null
-    );
-  }
-
-  async init(audio) {
-    if (this.initialized) return;
-    this.initialized = true;
-    this.audio = audio || null;
-    this.lastInterstitialAt = performance.now(); // açılışta hemen geçiş reklamı çıkmasın
-    if (simulated) return;
-    const AdMob = this._plugin();
-    if (!AdMob || !AD_CONFIG.appId) return;
-    try {
-      await AdMob.initialize({
-        maxAdContentRating: 'Teen',
-        initializeForTesting: AD_CONFIG.isTestMode,
-      });
-      try {
-        const info = await AdMob.requestConsentInfo();
-        if (info && info.isConsentFormAvailable && info.status === 'REQUIRED')
-          await AdMob.showConsentForm();
-      } catch (_) {
-        /* izin formu gerekmiyor */
-      }
-      Object.keys(KINDS).forEach((k) => this._prepare(k));
-    } catch (err) {
-      console.warn('[ads] AdMob başlatılamadı:', err);
+export class AdsManager{
+ constructor(){this.initialized=false;this.started=false;this.consentAllowed=false;this.ready={interstitial:false,rewarded:false,rewardedInterstitial:false};this.loading={};this.busy=false;this.lastInterstitialAt=0;this.lastRewardAt=-Infinity;this.audio=null;}
+ _plugin(){return window.Capacitor?.Plugins?.AdMob||window.capacitorAdMob?.AdMob||window.capacitorStripe?.AdMob||null}
+ async startSDK(){if(this.initialized||!this.consentAllowed)return;const AdMob=this._plugin();if(!AdMob)return;
+  try{await AdMob.initialize({maxAdContentRating:'Teen',initializeForTesting:AD_CONFIG.isTestMode});this.initialized=true;Object.keys(KINDS).forEach(k=>this._prepare(k));}
+  catch(err){console.warn('[ads] initialization failed',err)}
+ }
+ async init(audio){if(this.started)return;this.started=true;this.audio=audio||null;this.lastInterstitialAt=performance.now();if(simulated)return;
+  const AdMob=this._plugin();if(!AdMob||!AD_CONFIG.appId)return;
+  try{let info=await AdMob.requestConsentInfo();if(info?.isConsentFormAvailable&&info.status==='REQUIRED')info=await AdMob.showConsentForm();this.consentAllowed=info?.canRequestAds===true;await this.startSDK()}
+  catch(err){this.consentAllowed=false;console.warn('[ads] consent unavailable',err)}
+ }
+ async privacy(){if(simulated||this.busy)return;
+  try{const info=await this._plugin()?.showPrivacyOptionsForm();if(typeof info?.canRequestAds==='boolean'){this.consentAllowed=info.canRequestAds;if(!this.consentAllowed)Object.keys(this.ready).forEach(k=>this.ready[k]=false);else await this.startSDK()}}
+  catch{}
+ }
+ async _prepare(kind){if(!this.consentAllowed||!this.initialized)return false;if(this.loading[kind])return this.loading[kind];const AdMob=this._plugin(),k=KINDS[kind];if(!AdMob)return false;
+  const task=(async()=>{try{await AdMob[k.prepare]({adId:AD_CONFIG[k.idKey],isTesting:AD_CONFIG.isTestMode,npa:true});return this.ready[kind]=this.consentAllowed}catch{return this.ready[kind]=false}finally{delete this.loading[kind]}})();this.loading[kind]=task;return task;
+ }
+ available(){return simulated||this.consentAllowed&&this.initialized}
+ _simulation(){return new Promise(resolve=>{const a=document.createElement('div');a.id='ad-overlay';a.setAttribute('role','dialog');a.innerHTML='<section><small>WEB / DEBUG TEST · NO REAL AD</small><h2>Rewarded video</h2><div class="ad-progress"></div><button type="button" id="ad-cancel">Cancel</button></section>';document.body.append(a);let done=false,t;const end=v=>{if(done)return;done=true;clearTimeout(t);a.remove();resolve(v)};const cancel=a.querySelector('button');cancel.disabled=true;setTimeout(()=>{if(!done)cancel.disabled=false},220);cancel.onclick=()=>end(false);t=setTimeout(()=>end(true),1250)})}
+ async _show(kind){
+  if(this.busy||!this.available())return false;
+  const k=KINDS[kind];if(simulated&&!k.earned)return false;
+  this.busy=true;this.audio?.setAd(true);let ok=false;
+  try{
+   if(simulated)ok=await this._simulation();
+   else{
+    const AdMob=this._plugin();if(!AdMob)return false;
+    if(!this.ready[kind])await this._prepare(kind);
+    if(this.ready[kind]&&this.consentAllowed){
+     let settle,earned=false,timer;const closed=new Promise(r=>settle=r),listeners=[];
+     try{
+      listeners.push(await AdMob.addListener(k.dismissed,()=>settle(true)));
+      listeners.push(await AdMob.addListener(k.failed,()=>settle(false)));
+      if(k.earned)listeners.push(await AdMob.addListener(k.earned,()=>{earned=true}));
+      timer=setTimeout(()=>settle(false),120000);
+      Promise.resolve(AdMob[k.show]()).catch(()=>settle(false));
+      const dismissed=await closed;
+      if(dismissed&&k.earned&&!earned)await new Promise(r=>setTimeout(r,300));
+      ok=dismissed&&(!k.earned||earned);
+     }finally{clearTimeout(timer);for(const h of listeners){try{await h.remove()}catch{}}}
     }
-  }
-
-  async _prepare(kind) {
-    const AdMob = this._plugin();
-    if (!AdMob || !AD_CONFIG.appId) return;
-    const k = KINDS[kind];
-    try {
-      await AdMob[k.prepare]({
-        adId: AD_CONFIG[k.idKey],
-        isTesting: AD_CONFIG.isTestMode,
-      });
-      this.ready[kind] = true;
-    } catch (_) {
-      this.ready[kind] = false;
-    }
-  }
-
-  _muteGame(on) {
-    const ctx = this.audio && this.audio.ctx;
-    if (!ctx) return;
-    try {
-      on ? ctx.suspend() : ctx.resume();
-    } catch (_) {}
-  }
-
-  async _show(kind) {
-    if (this.busy) return false;
-    this.busy = true;
-    this._muteGame(true);
-    const k = KINDS[kind];
-    let ok = false;
-    try {
-      if (simulated) {
-        ok = k.rewarded;
-      } else {
-        const AdMob = this._plugin();
-        if (AdMob) {
-          if (!this.ready[kind]) await this._prepare(kind);
-          if (this.ready[kind]) {
-            // Dismissal can arrive without a reward if the user closes early.
-            let close,
-              earned = false;
-            const closed = new Promise((resolve) => (close = resolve));
-            const listeners = [];
-            try {
-              listeners.push(
-                await AdMob.addListener(k.dismissed, () => close(true)),
-              );
-              listeners.push(
-                await AdMob.addListener(
-                  k.dismissed.replace('Dismissed', 'FailedToShow'),
-                  () => close(false),
-                ),
-              );
-              const result = AdMob[k.show]()
-                .then((reward) => {
-                  earned = Boolean(reward?.amount > 0);
-                })
-                .catch(() => close(false));
-              if (await closed) {
-                if (k.rewarded)
-                  await Promise.race([
-                    result,
-                    new Promise((r) => setTimeout(r, 600)),
-                  ]);
-                ok = !k.rewarded || earned;
-              }
-            } finally {
-              for (const handle of listeners) await handle.remove();
-            }
-          }
-        }
-      }
-    } catch (_) {
-      ok = false; // kapatıldı / gösterilemedi -> ödül yok
-    } finally {
-      this.ready[kind] = false;
-      if (!simulated) this._prepare(kind);
-      this._muteGame(false);
-      this.busy = false;
-    }
-    if (ok && k.rewarded) this.lastRewardAt = performance.now();
-    return ok;
-  }
-
-  /** Bölüm sonu geçiş reklamı (bekleme süresine uyar). Gösterildiyse true. */
-  async maybeInterstitial() {
-    const now = performance.now();
-    if (now - this.lastInterstitialAt < AD_CONFIG.interstitialCooldown * 1000)
-      return false;
-    if (now - this.lastRewardAt < AD_CONFIG.afterRewardQuiet * 1000)
-      return false;
-    const shown = await this._show('interstitial');
-    if (shown) this.lastInterstitialAt = performance.now();
-    return shown;
-  }
-
-  /** Uzun ödüllü reklam. Ödül kazanıldıysa true. */
-  showRewarded() {
-    return this._show('rewarded');
-  }
-
-  /** Kısa ödüllü geçiş reklamı. Ödül kazanıldıysa true. */
-  showRewardedInterstitial() {
-    return this._show('rewardedInterstitial');
-  }
+   }
+  }catch{ok=false}
+  finally{if(!simulated){this.ready[kind]=false;this._prepare(kind)}this.audio?.setAd(false);this.busy=false}
+  if(ok&&k.earned)this.lastRewardAt=performance.now();
+  if(ok&&!k.earned)this.lastInterstitialAt=performance.now();
+  return ok;
+ }
+ async maybeInterstitial(){const now=performance.now();if(now-this.lastInterstitialAt<AD_CONFIG.interstitialCooldown*1000||now-this.lastRewardAt<AD_CONFIG.afterRewardQuiet*1000)return false;return this._show('interstitial')}
+ showRewarded(){return this._show('rewarded')}
+ showRewardedInterstitial(){return this._show('rewardedInterstitial')}
 }
-
-export const ads = new AdsManager();
+export const ads=new AdsManager();

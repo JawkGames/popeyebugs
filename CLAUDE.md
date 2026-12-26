@@ -8,3 +8,5 @@
 - Run npx playwright install chromium and npm test, or set CHROME_PATH to an existing Chromium executable. Use node --check for all tracked JS, CJS and MJS files.
 - Keep live ads out of tests. The web and debug builds simulate rewards. Verify the debug override after editing the build script.
 - Use scripts/hazirla.js for Android changes. Do not commit android, dist, node_modules or signing material. The Android workflow runs manually or on pushes to mobil.
+
+- v0.03: wavePlan and waveRng own bounded deterministic endless waves; economy.js owns legacy migration, rewarded/coin unlocks, chest caps. Existing AdMob IDs, consent and cooldowns stay intact. Six costumes use the source alpha sheets and atlas. AAB only on user instruction.

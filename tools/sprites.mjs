@@ -68,8 +68,14 @@ for (const [prefix, hue] of [
     await add(prefix + k, await sharp(data, { raw: info }).png().toBuffer());
   }
 }
+// Generated alpha source: 3 distinct costumes × 4 gameplay poses, gutters measured
+// around the actual artwork, retaining all original atlas frame positions.
+await sheet('costumes',
+  'captainwalk0 captainwalk1 captainshoot captainhurt engineerwalk0 engineerwalk1 engineershoot engineerhurt admiralwalk0 admiralwalk1 admiralshoot admiralhurt',
+  [0, 345, 700, 1065, 1448], [0, 364, 720, 1086]);
+await sheet('ui','uiChest uiGift uiAd uiSpeaker uiMute uiGlobe uiPause uiFull uiSkill',[0,423,826,1254],[0,424,823,1254]);
 await sharp({
-  create: { width: 1536, height: 1152, channels: 4, background: '#00000000' },
+  create: { width: 1536, height: Math.ceil(atlas.length/8)*192, channels: 4, background: '#00000000' },
 })
   .composite(atlas)
   .webp({ quality: 94 })
